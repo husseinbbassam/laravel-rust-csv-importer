@@ -1,0 +1,6 @@
+target
+.git
+.env
+storage/app/*
+storage/logs/*
+docs

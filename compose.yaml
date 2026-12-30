@@ -1,0 +1,83 @@
+name: laravel-rust-csv-importer
+
+x-app: &app
+  build:
+    context: .
+    target: app
+    args:
+      CARGO_BUILD_JOBS: ${CARGO_BUILD_JOBS:-2}
+  image: laravel-rust-csv-importer
+  environment: &environment
+    APP_NAME: Supplier imports
+    APP_ENV: production
+    APP_DEBUG: "false"
+    APP_KEY: ${APP_KEY:-}
+    APP_URL: http://localhost:18573
+    DB_CONNECTION: postgres
+    DATABASE_URL: postgres://postgres:postgres@db/importer
+    QUEUE_CONNECTION: database
+    CACHE_STORE: database
+    SESSION_DRIVER: database
+    LOG_CHANNEL: stderr
+  volumes:
+    - storage:/app/storage
+  mem_limit: 256m
+
+services:
+  db:
+    image: postgres:18.7-alpine
+    environment:
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: importer
+    volumes:
+      - database:/var/lib/postgresql
+    healthcheck:
+      test: pg_isready -U postgres -d importer
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    mem_limit: 512m
+
+  migrate:
+    <<: *app
+    command: migrate --force
+    depends_on:
+      db:
+        condition: service_healthy
+
+  web:
+    <<: *app
+    ports:
+      - "127.0.0.1:18573:8000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  worker:
+    <<: *app
+    command: queue:work --sleep=1
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    # Longer than twice the job's timeout would let any import finish; a killed import is simply run again.
+    stop_grace_period: 30s
+    restart: unless-stopped
+
+  test:
+    build:
+      context: .
+      target: test
+      args:
+        CARGO_BUILD_JOBS: ${CARGO_BUILD_JOBS:-2}
+    profiles: [test]
+    environment:
+      DATABASE_URL: postgres://postgres:postgres@db/importer
+    depends_on:
+      db:
+        condition: service_healthy
+    mem_limit: 3g
+
+volumes:
+  database:
+  storage:

@@ -1,0 +1,49 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18.7-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: importer
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      CARGO_INCREMENTAL: 0
+      DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/importer
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@1.101
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo fmt --check
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --locked
+
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker compose build web
+      - run: docker compose up -d --no-build web worker
+      - name: Import the sample file
+        run: |
+          curl -fsS --retry 20 --retry-delay 2 --retry-all-errors http://localhost:18573/up >/dev/null
+          curl -fsS -F supplier=acme -F file=@samples/products.csv http://localhost:18573/api/imports
+          for _ in $(seq 30); do
+            curl -fsS http://localhost:18573/api/imports | grep '"status":"completed"' && exit 0
+            sleep 1
+          done
+          docker compose logs worker; exit 1
