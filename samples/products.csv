@@ -1,0 +1,6 @@
+sku;name;price;currency;stock;barcode
+TEA-001;Green tea, 100 g;4,90;EUR;120;4006381333931
+MUG-014;Stoneware mug;12,50;eur;35;
+LMP-200;Desk lamp;1.249,00;EUR;4;96385074
+BAG-007;Canvas bag;1.500;EUR;10;
+PEN-003;=HYPERLINK("http://example.test");2,10;EUR;-3;4006381333932

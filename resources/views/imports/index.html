@@ -1,0 +1,50 @@
+{% extends "layouts.app" %}
+
+{% block title %}Imports{% endblock %}
+
+{% block content %}
+    <h1>Supplier imports</h1>
+
+    <form method="POST" action="{{ route("imports::store") }}" enctype="multipart/form-data">
+        {{ csrf_field() }}
+        <label>Supplier <input name="supplier" value="{{ old("supplier", "") }}" placeholder="acme" maxlength="40" required></label>
+        <label>CSV file, up to 100 MB <input type="file" name="file" accept=".csv" required></label>
+        <button type="submit">Import</button>
+    </form>
+
+    {% for field, messages in errors|items %}
+        {% for message in messages %}<p class="bad" role="alert">{{ message }}</p>{% endfor %}
+    {% endfor %}
+
+    <h2>History</h2>
+    <div class="table">
+        <table>
+            <thead>
+                <tr><th>#</th><th>Supplier</th><th>File</th><th>Status</th><th class="number">Rows</th><th class="number">Rejected</th><th>Uploaded (UTC)</th></tr>
+            </thead>
+            <tbody>
+                {% for import in imports.data %}
+                    <tr>
+                        <td><a href="{{ route("imports::show", import) }}">{{ import.id }}</a></td>
+                        <td>{{ import.supplier }}</td>
+                        <td>{{ import.file_name }}</td>
+                        <td class="{{ import.status }}">{{ import.status }}</td>
+                        <td class="number">{{ import.total_rows }}</td>
+                        <td class="number">{{ import.rejected_rows }}</td>
+                        <td>{{ import.created_at|date("%Y-%m-%d %H:%M") }}</td>
+                    </tr>
+                {% else %}
+                    <tr><td colspan="7">Nothing has been imported yet.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    {% if imports.last_page > 1 %}
+        <nav aria-label="Pages">
+            {% for link in imports.links %}
+                {% if link.url %}<a href="{{ link.url }}" {% if link.active %}aria-current="page"{% endif %}>{{ link.label|safe }}</a>{% endif %}
+            {% endfor %}
+        </nav>
+    {% endif %}
+{% endblock %}

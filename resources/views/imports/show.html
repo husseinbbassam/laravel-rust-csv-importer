@@ -1,0 +1,25 @@
+{% extends "layouts.app" %}
+
+{% block title %}Import {{ import.id }}{% endblock %}
+
+{% block head %}{% if running %}<meta http-equiv="refresh" content="2">{% endif %}{% endblock %}
+
+{% block content %}
+    <p><a href="{{ route("imports::index") }}">All imports</a></p>
+    <h1>Import {{ import.id }}</h1>
+
+    {% if import.error %}<p class="bad" role="alert">{{ import.error }}</p>{% endif %}
+
+    <dl>
+        <dt>Status</dt><dd class="{{ import.status }}">{{ import.status }}</dd>
+        <dt>Supplier</dt><dd>{{ import.supplier }}</dd>
+        <dt>File</dt><dd>{{ import.file_name }}</dd>
+        <dt>Rows read</dt><dd>{{ import.total_rows }}</dd>
+        <dt>Rows accepted</dt><dd>{{ import.total_rows - import.rejected_rows }}</dd>
+        <dt>Rows rejected</dt><dd>{{ import.rejected_rows }}</dd>
+    </dl>
+
+    {% if import.status == "completed" and import.rejected_rows > 0 %}
+        <p><a href="{{ route("import_reports::show", import) }}">Download the rejected rows (CSV)</a></p>
+    {% endif %}
+{% endblock %}
